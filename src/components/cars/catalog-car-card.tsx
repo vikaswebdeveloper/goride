@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { categoryLabels } from "@/config/site";
+import { carPhotoFor } from "@/config/vehicle-photos";
 import { formatINR } from "@/utils/money";
 import { CarImage } from "./car-image";
 import { CarSpecs } from "./car-specs";
@@ -11,7 +12,7 @@ type Props = {
 export function CatalogCarCard({ car }: Props) {
   return (
     <article className="group overflow-hidden rounded-2xl border bg-card shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-lift">
-      <CarImage src={car.imageUrl} alt={`${car.brand} ${car.model}`} className="transition duration-500 group-hover:scale-[1.02]" />
+      <CarImage src={carPhotoFor(car)} alt={`${car.brand} ${car.model}`} className="transition duration-500 group-hover:scale-[1.02]" />
       <div className="space-y-3 p-4">
         <div className="flex items-start justify-between gap-2">
           <div>

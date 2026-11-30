@@ -4,10 +4,12 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { SearchCard } from "@/components/booking/search-card";
 import { CarFilters } from "@/components/cars/car-filters";
+import { ModeCompare } from "@/components/booking/mode-compare";
 import { QuoteCarCard } from "@/components/cars/quote-car-card";
 import { AppError } from "@/lib/errors";
 import { carListQuery } from "@/lib/validations/trip";
 import { quoteTrip } from "@/services/pricing.service";
+import { compareModes } from "@/services/transit/compare";
 import { formatDateDisplay, formatDuration, formatTimeDisplay } from "@/utils/dates";
 
 export const metadata: Metadata = { title: "Available cars" };
@@ -29,9 +31,9 @@ export default async function CarsPage({ searchParams }: { searchParams: Promise
   }
 
   const { sort, category, minSeats, ...trip } = parsed.data;
-  let result;
+  let result, modes;
   try {
-    result = await quoteTrip(trip, { sort, category, minSeats });
+    [result, modes] = await Promise.all([quoteTrip(trip, { sort, category, minSeats }), compareModes(trip)]);
   } catch (e) {
     if (!(e instanceof AppError)) throw e;
     return (
@@ -51,6 +53,8 @@ export default async function CarsPage({ searchParams }: { searchParams: Promise
       <div className="mb-6">
         <SearchCard compact defaults={{ from, to, journeyType: trip.journeyType, pickupDate: trip.pickupDate, returnDate: trip.returnDate, pickupTime: trip.pickupTime }} />
       </div>
+
+      <ModeCompare modes={modes} current="CAR" />
 
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -100,7 +104,7 @@ function Notice({ title, lines }: { title: string; lines: string[] }) {
       <AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" />
       <div>
         <p className="font-semibold">{title}</p>
-        <ul className="mt-1 list-inside list-disc text-muted-foreground">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+        <ul className="mt-1 list-inside list-disc text-muted-foreground">{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
       </div>
     </div>
   );

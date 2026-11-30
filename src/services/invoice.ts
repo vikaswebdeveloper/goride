@@ -3,11 +3,12 @@ import { siteConfig } from "@/config/site";
 import { formatDateDisplay, formatTimeDisplay, fromDateOnly } from "@/utils/dates";
 import { formatINR } from "@/utils/money";
 import type { FareBreakdown } from "./pricing.engine";
+import { vehicleSummary } from "./transit/summary";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** Self-contained, print-friendly invoice (use the browser's "Save as PDF"). All dynamic values are HTML-escaped. */
-export function renderInvoiceHtml(b: Booking & { car: Car; payments: Payment[] }): string {
+export function renderInvoiceHtml(b: Booking & { car: Car | null; payments: Payment[] }): string {
   const fare = b.fareSnapshot as unknown as FareBreakdown;
   const paid = b.payments.find((p) => p.paymentStatus === "PAID" || p.paymentStatus === "REFUNDED" || p.paymentStatus === "REFUND_PENDING");
   const rows = fare.lines
@@ -26,13 +27,13 @@ h1{color:#2f5bea;margin:0}table{width:100%;border-collapse:collapse;margin:16px 
 <table><tr><td>Booking ID</td><td class="r"><b>${esc(b.bookingReference)}</b></td></tr>
 <tr><td>Customer</td><td class="r">${esc(b.customerName)} · ${esc(b.customerPhone)}</td></tr>
 <tr><td>Route</td><td class="r">${esc(b.pickupLocation)} → ${esc(b.dropLocation)} (${b.journeyType === "ROUND_TRIP" ? "Round trip" : "One way"})</td></tr>
-<tr><td>Pickup</td><td class="r">${esc(formatDateDisplay(fromDateOnly(b.pickupDate)))}, ${esc(formatTimeDisplay(b.pickupTime))}</td></tr>
+<tr><td>${b.transportMode === "CAR" ? "Pickup" : "Departure"}</td><td class="r">${esc(formatDateDisplay(fromDateOnly(b.pickupDate)))}, ${esc(formatTimeDisplay(b.pickupTime))}</td></tr>
 ${b.returnDate ? `<tr><td>Return</td><td class="r">${esc(formatDateDisplay(fromDateOnly(b.returnDate)))}</td></tr>` : ""}
-<tr><td>Vehicle</td><td class="r">${esc(b.car.brand)} ${esc(b.car.model)}</td></tr>
+<tr><td>${b.transportMode === "CAR" ? "Vehicle" : b.transportMode === "TRAIN" ? "Train" : "Flight"}</td><td class="r">${esc(vehicleSummary(b))}</td></tr>
 <tr><td>Estimated distance</td><td class="r">${esc(String(b.estimatedDistance))} km</td></tr></table>
 <table><thead><tr><th>Fare details</th><th class="r">Amount</th></tr></thead><tbody>${rows}
 <tr class="tot"><td>Total ${b.paymentStatus === "PAID" ? "paid" : "payable"}</td><td class="r">${esc(formatINR(b.totalAmount.toString(), { decimals: true }))}</td></tr></tbody></table>
 ${paid ? `<p class="muted">Payment ref: ${esc(paid.razorpayPaymentId ?? "-")} · Order: ${esc(paid.razorpayOrderId)}${paid.paymentMethod ? ` · ${esc(paid.paymentMethod)}` : ""}</p>` : ""}
-<p class="muted">Toll, parking and state-border charges, where applicable, are payable to the driver. Distances are estimates.</p>
+<p class="muted">${b.transportMode === "CAR" ? "Toll, parking and state-border charges, where applicable, are payable to the driver. Distances are estimates." : "Carry a valid photo ID while travelling. Distances are estimates."}</p>
 </body></html>`;
 }

@@ -43,6 +43,12 @@ enum JourneyType {
 // Lifecycle: PENDING_PAYMENT -> CONFIRMED -> COMPLETED
 //            PENDING_PAYMENT -> EXPIRED | FAILED(retryable) | CANCELLED
 //            CONFIRMED -> CANCELLED
+enum TransportMode {
+  CAR
+  TRAIN
+  FLIGHT
+}
+
 enum BookingStatus {
   PENDING_PAYMENT
   CONFIRMED
@@ -120,7 +126,9 @@ model Booking {
   id                 String        @id @default(cuid())
   bookingReference   String        @unique
   userId             String
-  carId              String
+  carId              String? // null for TRAIN / FLIGHT bookings
+  transportMode      TransportMode @default(CAR)
+  transitDetails     Json? // TRAIN / FLIGHT: carrier, service number, class, times (immutable snapshot)
   pickupLocation     String
   dropLocation       String
   pickupLatitude     Float
@@ -154,7 +162,7 @@ model Booking {
   updatedAt          DateTime      @updatedAt
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Restrict)
-  car      Car       @relation(fields: [carId], references: [id], onDelete: Restrict)
+  car      Car?      @relation(fields: [carId], references: [id], onDelete: Restrict)
   payments Payment[]
   review   Review?
 

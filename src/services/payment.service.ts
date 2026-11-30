@@ -26,11 +26,14 @@ export async function createOrderForBooking(user: SessionUser, bookingId: string
     if (b.bookingStatus === "CANCELLED" || b.bookingStatus === "COMPLETED") throw new AppError("CONFLICT", "This booking can no longer be paid.");
 
     // Retry support: re-validate availability and refresh the hold (also revives an EXPIRED hold if still free).
-    await lockCategory(tx, b.car.category);
-    const remaining = await remainingByCategory(tx, fromDateOnly(b.pickupDate), b.returnDate ? fromDateOnly(b.returnDate) : null, { excludeBookingId: b.id });
-    if (remaining[b.car.category] < 1) {
-      await tx.booking.update({ where: { id: b.id }, data: { bookingStatus: "EXPIRED", holdExpiresAt: null } });
-      throw new AppError("UNAVAILABLE", "This vehicle is no longer available for your dates. Please search again.");
+    // Train / flight bookings have no fleet inventory; their seats are re-derived from the provider at booking time.
+    if (b.car) {
+      await lockCategory(tx, b.car.category);
+      const remaining = await remainingByCategory(tx, fromDateOnly(b.pickupDate), b.returnDate ? fromDateOnly(b.returnDate) : null, { excludeBookingId: b.id });
+      if (remaining[b.car.category] < 1) {
+        await tx.booking.update({ where: { id: b.id }, data: { bookingStatus: "EXPIRED", holdExpiresAt: null } });
+        throw new AppError("UNAVAILABLE", "This vehicle is no longer available for your dates. Please search again.");
+      }
     }
     await tx.booking.update({
       where: { id: b.id },
@@ -108,7 +111,7 @@ export async function settlePaymentSuccess(
 
   // Re-check availability at confirmation time (rule 11), excluding this booking's own hold.
   let canConfirm = booking.bookingStatus === "PENDING_PAYMENT" || booking.bookingStatus === "EXPIRED";
-  if (canConfirm) {
+  if (canConfirm && booking.car) {
     await lockCategory(tx, booking.car.category);
     const remaining = await remainingByCategory(tx, fromDateOnly(booking.pickupDate), booking.returnDate ? fromDateOnly(booking.returnDate) : null, { excludeBookingId: booking.id });
     canConfirm = remaining[booking.car.category] >= 1;

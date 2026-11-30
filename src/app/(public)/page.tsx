@@ -1,4 +1,6 @@
-import { BadgeCheck, CalendarCheck, Headset, Quote, ShieldCheck, Sofa, Star, Tag, UserCheck, Wallet } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Headset, PartyPopper, Quote, Scale, Search, ShieldCheck, Sofa, Star, Tag, UserCheck, Wallet } from "lucide-react";
+import { InterestTiles } from "@/components/explore/interest-tiles";
 import { SearchCard } from "@/components/booking/search-card";
 import { RouteCard } from "@/components/booking/route-card";
 import { CatalogCarCard } from "@/components/cars/catalog-car-card";
@@ -15,10 +17,10 @@ const why = [
 ];
 
 const steps = [
-  { icon: CalendarCheck, title: "Enter journey details", text: "Pick your route, date and time." },
-  { icon: BadgeCheck, title: "Select your car", text: "Compare fares, seats and features." },
-  { icon: Wallet, title: "Make payment", text: "Confirm instantly with secure checkout." },
-  { icon: Star, title: "Enjoy your journey", text: "Your driver arrives on time. Relax." },
+  { icon: Search, title: "Search your trip", text: "Pick a route and date, then choose cab, train or flight." },
+  { icon: Scale, title: "Compare & choose", text: "See fares, timings and seats side by side and pick what suits you." },
+  { icon: Wallet, title: "Pay securely", text: "Confirm instantly with UPI, cards or netbanking at checkout." },
+  { icon: PartyPopper, title: "Travel with ease", text: "Your ride or ticket is ready. Show up and enjoy the journey." },
 ];
 
 const testimonials = [
@@ -68,6 +70,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {routes.slice(0, 6).map((r) => <RouteCard key={r.id} route={r} />)}
         </div>
+        <p className="mt-4 text-xs text-muted-foreground">
+          Photos via Wikimedia Commons (CC BY-SA). <Link href="/credits" className="underline hover:text-foreground">Photo credits</Link>
+        </p>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-4 pb-6 sm:px-6" aria-labelledby="interest-h">
+        <h2 id="interest-h" className="text-2xl font-bold tracking-tight sm:text-3xl">Find things to do by interest</h2>
+        <p className="mb-6 mt-1 text-muted-foreground">Whatever you&apos;re into, we&apos;ve got it.</p>
+        <InterestTiles />
       </section>
 
       <section className="bg-card py-16" aria-labelledby="why-h">
@@ -93,21 +104,33 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </div>
       </section>
 
-      <section className="bg-brand-gradient py-16 text-primary-foreground" aria-labelledby="how-h">
+      <section className="relative isolate overflow-hidden bg-brand-gradient py-20 text-primary-foreground" aria-labelledby="how-h">
+        <div aria-hidden className="pointer-events-none absolute -left-24 -top-24 -z-10 size-96 rounded-full bg-white/10 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-32 -right-20 -z-10 size-96 rounded-full bg-sky-300/20 blur-3xl" />
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <h2 id="how-h" className="text-center text-2xl font-bold tracking-tight sm:text-3xl">How it works</h2>
-          <ol className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="text-center">
+            <p className="mx-auto inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider ring-1 ring-white/25">Simple as 1-2-3-4</p>
+            <h2 id="how-h" className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">How it works</h2>
+            <p className="mx-auto mt-2 max-w-xl text-white/80">From search to seat in a few minutes, whether you go by road, rail or air.</p>
+          </div>
+          <ol className="relative mt-14 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+            <span aria-hidden className="absolute left-[12.5%] right-[12.5%] top-8 hidden border-t-2 border-dashed border-white/35 lg:block" />
             {steps.map(({ icon: I, title, text }, i) => (
-              <li key={title} className="rounded-2xl bg-white/10 p-5 backdrop-blur">
-                <div className="mb-3 flex items-center gap-3">
-                  <span className="grid size-9 place-items-center rounded-full bg-white text-sm font-bold text-primary">{i + 1}</span>
-                  <I className="size-5 opacity-80" />
+              <li key={title} className="group relative mt-8 flex flex-col items-center rounded-2xl bg-white/10 px-5 pb-7 text-center ring-1 ring-white/15 backdrop-blur transition duration-300 hover:-translate-y-1 hover:bg-white/15">
+                <div className="relative -mt-8 grid size-16 place-items-center rounded-2xl bg-white text-primary shadow-lift transition duration-300 group-hover:scale-105">
+                  <I className="size-7" />
+                  <span className="absolute -right-2 -top-2 grid size-6 place-items-center rounded-full bg-amber-300 text-xs font-bold text-slate-900 ring-2 ring-white">{i + 1}</span>
                 </div>
-                <h3 className="font-semibold">{title}</h3>
-                <p className="mt-1 text-sm text-white/80">{text}</p>
+                <h3 className="mt-5 text-lg font-semibold">{title}</h3>
+                <p className="mt-1.5 max-w-[16rem] text-sm leading-relaxed text-white/80">{text}</p>
               </li>
             ))}
           </ol>
+          <div className="mt-12 text-center">
+            <Link href="#book" className="inline-flex h-12 items-center gap-2 rounded-xl bg-white px-6 text-base font-semibold text-primary shadow-lift transition hover:bg-white/90">
+              Start your search <ArrowRight className="size-4" />
+            </Link>
+          </div>
         </div>
       </section>
 

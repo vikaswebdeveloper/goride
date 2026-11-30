@@ -1,14 +1,15 @@
-import { ArrowRight, Calendar, ChevronRight } from "lucide-react";
+import { ArrowRight, Calendar, Car, ChevronRight, Plane, TrainFront } from "lucide-react";
 import Link from "next/link";
 import type { BookingStatus, PaymentStatus } from "@prisma/client";
 import { formatDateDisplay, formatTimeDisplay, fromDateOnly } from "@/utils/dates";
+import { vehicleSummary } from "@/services/transit/summary";
 import { formatINR } from "@/utils/money";
 import { BookingStatusBadge, PaymentStatusBadge } from "./status-badge";
 
 export type BookingCardData = {
   id: string; bookingReference: string; pickupLocation: string; dropLocation: string; pickupDate: Date | string; pickupTime: string;
   totalAmount: { toString(): string } | number | string; bookingStatus: BookingStatus; paymentStatus: PaymentStatus;
-  car: { brand: string; model: string };
+  transportMode: "CAR" | "TRAIN" | "FLIGHT"; transitDetails?: unknown; car: { brand: string; model: string } | null;
 };
 
 export function BookingCard({ b }: { b: BookingCardData }) {
@@ -22,7 +23,7 @@ export function BookingCard({ b }: { b: BookingCardData }) {
           </p>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
             <span className="flex items-center gap-1"><Calendar className="size-3.5" /> {date}, {formatTimeDisplay(b.pickupTime)}</span>
-            <span>{b.car.brand} {b.car.model}</span>
+            <span className="flex items-center gap-1">{b.transportMode === "TRAIN" ? <TrainFront className="size-3.5" /> : b.transportMode === "FLIGHT" ? <Plane className="size-3.5" /> : <Car className="size-3.5" />} {vehicleSummary(b)}</span>
           </p>
         </div>
         <p className="text-lg font-bold">{formatINR(b.totalAmount.toString(), { decimals: true })}</p>

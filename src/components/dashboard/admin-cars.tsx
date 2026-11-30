@@ -1,5 +1,6 @@
 "use client";
 
+import { carPhotoFor } from "@/config/vehicle-photos";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
@@ -83,7 +84,7 @@ export function AdminCars() {
             {isLoading && <tr><td colSpan={6} className="p-10 text-center text-muted-foreground">Loading…</td></tr>}
             {cars.map((c) => (
               <tr key={c.id} className="border-t">
-                <td className="p-3"><div className="flex items-center gap-3"><Image src={c.imageUrl} alt="" width={64} height={40} unoptimized className="h-10 w-16 rounded-md object-cover" /><span className="font-medium">{c.brand} {c.model}</span></div></td>
+                <td className="p-3"><div className="flex items-center gap-3"><Image src={carPhotoFor(c)} alt="" width={64} height={40} unoptimized className="h-10 w-16 rounded-md object-cover" /><span className="font-medium">{c.brand} {c.model}</span></div></td>
                 <td className="p-3">{categoryLabels[c.category]}</td>
                 <td className="p-3">{c.seatingCapacity} / {c.luggageCapacity}</td>
                 <td className="p-3 text-muted-foreground">{c.transmission.toLowerCase()} · {c.fuelType.toLowerCase()}{c.isAC ? " · AC" : ""}</td>

@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeftRight, CalendarDays, Clock, Flag, Loader2, Search } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, CarFront, Clock, Flag, Loader2, Plane, Search, TrainFront } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -16,7 +16,7 @@ import { LocationInput } from "./location-input";
 type In = z.input<typeof tripSchema>;
 type Out = z.output<typeof tripSchema>;
 
-export type SearchDefaults = { from?: Place | null; to?: Place | null; journeyType?: "ONE_WAY" | "ROUND_TRIP"; pickupDate?: string; returnDate?: string; pickupTime?: string };
+export type SearchDefaults = { mode?: "CAR" | "TRAIN" | "FLIGHT"; from?: Place | null; to?: Place | null; journeyType?: "ONE_WAY" | "ROUND_TRIP"; pickupDate?: string; returnDate?: string; pickupTime?: string };
 
 function defaultTime() {
   const { minutes } = nowIST();
@@ -36,6 +36,7 @@ export function SearchCard({ defaults = {}, compact = false }: { defaults?: Sear
     defaultValues: {
       fromId: defaults.from?.id ?? "", toId: defaults.to?.id ?? "",
       journeyType: defaults.journeyType ?? "ONE_WAY",
+      transportMode: defaults.mode ?? "CAR",
       pickupDate: defaults.pickupDate ?? addDays(today, 1),
       returnDate: defaults.returnDate ?? "",
       pickupTime: defaults.pickupTime ?? "07:00",
@@ -44,6 +45,8 @@ export function SearchCard({ defaults = {}, compact = false }: { defaults?: Sear
   const { register, control, setValue, handleSubmit, formState: { errors } } = form;
   const journeyType = useWatch({ control, name: "journeyType" });
   const pickupDate = useWatch({ control, name: "pickupDate" });
+  const mode = (useWatch({ control, name: "transportMode" }) ?? "CAR") as "CAR" | "TRAIN" | "FLIGHT";
+  const isCar = mode === "CAR";
 
   function swap() {
     const f = from, t = to;
@@ -54,16 +57,29 @@ export function SearchCard({ defaults = {}, compact = false }: { defaults?: Sear
 
   function onSubmit(v: Out) {
     setSubmitting(true);
-    const p = new URLSearchParams({ fromId: v.fromId, toId: v.toId, journeyType: v.journeyType, pickupDate: v.pickupDate, pickupTime: v.pickupTime });
+    // Trains and flights are searched by date only; the departure time comes from the chosen service.
+    const p = new URLSearchParams({ fromId: v.fromId, toId: v.toId, journeyType: v.journeyType, pickupDate: v.pickupDate, pickupTime: v.transportMode === "CAR" ? v.pickupTime : "00:00" });
     if (v.journeyType === "ROUND_TRIP" && v.returnDate) p.set("returnDate", v.returnDate);
-    router.push(`/cars?${p}`);
+    if (v.transportMode === "CAR") router.push(`/cars?${p}`);
+    else { p.set("mode", v.transportMode); router.push(`/transit?${p}`); }
   }
 
   const field = "h-12 w-full rounded-xl border bg-background pl-9 pr-3 text-sm font-medium outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30 aria-invalid:border-destructive";
   const lbl = "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground";
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className={cn("rounded-3xl border bg-card p-4 shadow-lift sm:p-6", compact && "shadow-soft")} aria-label="Search outstation cabs">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className={cn("rounded-3xl border bg-card p-4 shadow-lift sm:p-6", compact && "shadow-soft")} aria-label="Search cabs, trains and flights">
+      <div role="tablist" aria-label="Travel mode" className="mb-3 flex gap-2">
+        {([["CAR", "Cab", CarFront], ["TRAIN", "Train", TrainFront], ["FLIGHT", "Flight", Plane]] as const).map(([m, label, Icon]) => (
+          <button
+            key={m} type="button" role="tab" aria-selected={mode === m}
+            onClick={() => setValue("transportMode", m, { shouldValidate: true })}
+            className={cn("flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-semibold transition", mode === m ? "border-primary bg-primary text-primary-foreground shadow-soft" : "bg-background text-muted-foreground hover:text-foreground")}
+          >
+            <Icon className="size-4" /> {label}
+          </button>
+        ))}
+      </div>
       <div role="tablist" aria-label="Journey type" className="mb-4 inline-flex rounded-xl bg-muted p-1">
         {(["ONE_WAY", "ROUND_TRIP"] as const).map((t) => (
           <button
@@ -87,9 +103,9 @@ export function SearchCard({ defaults = {}, compact = false }: { defaults?: Sear
           onChange={(p) => { setTo(p); setValue("toId", p?.id ?? "", { shouldValidate: !!p }); }} />
       </div>
 
-      <div className={cn("mt-3 grid gap-3 sm:grid-cols-2", journeyType === "ROUND_TRIP" ? "lg:grid-cols-[1fr_1fr_1fr_auto]" : "lg:grid-cols-[1fr_1fr_auto]")}>
+      <div className={cn("mt-3 grid gap-3 sm:grid-cols-2", journeyType === "ROUND_TRIP" && isCar ? "lg:grid-cols-[1fr_1fr_1fr_auto]" : journeyType === "ROUND_TRIP" || isCar ? "lg:grid-cols-[1fr_1fr_auto]" : "lg:grid-cols-[1fr_auto]")}>
         <div>
-          <label htmlFor="pickupDate" className={lbl}>Pickup date</label>
+          <label htmlFor="pickupDate" className={lbl}>{isCar ? "Pickup date" : "Departure date"}</label>
           <div className="relative"><CalendarDays className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-primary" />
             <input id="pickupDate" type="date" min={today} aria-invalid={!!errors.pickupDate} className={field} {...register("pickupDate")} /></div>
           {errors.pickupDate && <p className="mt-1 text-xs text-destructive" role="alert">{errors.pickupDate.message}</p>}
@@ -102,17 +118,17 @@ export function SearchCard({ defaults = {}, compact = false }: { defaults?: Sear
             {errors.returnDate && <p className="mt-1 text-xs text-destructive" role="alert">{errors.returnDate.message}</p>}
           </div>
         )}
-        <div>
+        {isCar && <div>
           <label htmlFor="pickupTime" className={lbl}>Pickup time</label>
           <div className="relative"><Clock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-primary" />
             <Controller control={control} name="pickupTime" render={({ field: f }) => (
               <input id="pickupTime" type="time" step={900} aria-invalid={!!errors.pickupTime} className={field} value={f.value} onChange={f.onChange} onBlur={f.onBlur} onFocus={() => !f.value && f.onChange(defaultTime())} />
             )} /></div>
           {errors.pickupTime && <p className="mt-1 text-xs text-destructive" role="alert">{errors.pickupTime.message}</p>}
-        </div>
+        </div>}
         <div className="flex items-end">
           <Button type="submit" size="lg" disabled={submitting} className="h-12 w-full gap-2 rounded-xl px-6 text-base lg:w-auto">
-            {submitting ? <Loader2 className="animate-spin" /> : <Search />} Search Cabs
+            {submitting ? <Loader2 className="animate-spin" /> : <Search />} Search {isCar ? "Cabs" : mode === "TRAIN" ? "Trains" : "Flights"}
           </Button>
         </div>
       </div>

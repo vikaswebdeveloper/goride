@@ -71,7 +71,10 @@ export async function getAnalytics() {
   ]);
   const catOf = new Map(cars.map((c) => [c.id, c.category]));
   const cat = new Map<string, number>();
-  for (const r of byCar) cat.set(catOf.get(r.carId) ?? "UNKNOWN", (cat.get(catOf.get(r.carId) ?? "UNKNOWN") ?? 0) + r._count._all);
+  for (const r of byCar) {
+    const key = r.carId ? (catOf.get(r.carId) ?? "UNKNOWN") : "TRAIN / FLIGHT";
+    cat.set(key, (cat.get(key) ?? 0) + r._count._all);
+  }
   return {
     totalBookings: total,
     totalRevenue: Number(revenue._sum.totalAmount ?? 0),
