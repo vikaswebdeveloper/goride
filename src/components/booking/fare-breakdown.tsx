@@ -3,9 +3,9 @@ import { cn } from "@/lib/utils";
 import type { FareBreakdown } from "@/services/pricing.engine";
 import { formatINR } from "@/utils/money";
 
-type Props = { fare: Pick<FareBreakdown, "lines" | "totalAmount">; isEstimate?: boolean; totalLabel?: string; className?: string };
+type Props = { fare: Pick<FareBreakdown, "lines" | "totalAmount">; isEstimate?: boolean; totalLabel?: string; className?: string; showTollsNote?: boolean };
 
-export function FareBreakdownView({ fare, isEstimate = true, totalLabel, className }: Props) {
+export function FareBreakdownView({ fare, isEstimate = true, totalLabel, className, showTollsNote = true }: Props) {
   return (
     <div className={cn("text-sm", className)}>
       <dl className="space-y-2">
@@ -25,10 +25,12 @@ export function FareBreakdownView({ fare, isEstimate = true, totalLabel, classNa
           <dd className="tabular-nums">{formatINR(fare.totalAmount, { decimals: true })}</dd>
         </div>
       </dl>
-      <p className="mt-3 flex gap-2 rounded-lg bg-secondary p-2.5 text-xs text-muted-foreground">
-        <Info className="mt-0.5 size-3.5 shrink-0" />
-        <span><b>Tolls & parking are not included</b> and are payable directly to the driver.</span>
-      </p>
+      {showTollsNote && (
+        <p className="mt-3 flex gap-2 rounded-lg bg-secondary p-2.5 text-xs text-muted-foreground">
+          <Info className="mt-0.5 size-3.5 shrink-0" />
+          <span><b>Tolls & parking are not included</b> and are payable directly to the driver.</span>
+        </p>
+      )}
     </div>
   );
 }

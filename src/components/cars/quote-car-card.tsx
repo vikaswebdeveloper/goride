@@ -4,6 +4,7 @@ import { FareBreakdownView } from "@/components/booking/fare-breakdown";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { categoryLabels } from "@/config/site";
+import { carPhotoFor } from "@/config/vehicle-photos";
 import type { CarQuote } from "@/services/pricing.service";
 import { formatDuration } from "@/utils/dates";
 import { formatINR } from "@/utils/money";
@@ -15,7 +16,7 @@ export function QuoteCarCard({ quote, durationMins, bookHref, isEstimate }: { qu
   return (
     <article className="overflow-hidden rounded-2xl border bg-card shadow-soft transition hover:shadow-lift">
       <div className="grid gap-0 md:grid-cols-[260px_1fr_auto]">
-        <CarImage src={car.imageUrl} alt={`${car.brand} ${car.model}`} className="aspect-[18/11] md:aspect-auto md:h-full md:min-h-44" />
+        <CarImage src={carPhotoFor(car)} alt={`${car.brand} ${car.model}`} className="aspect-[18/11] md:aspect-auto md:h-full md:min-h-44" />
         <div className="space-y-3 p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-lg font-semibold">{car.brand} {car.model} <span className="text-sm font-normal text-muted-foreground">or similar</span></h3>

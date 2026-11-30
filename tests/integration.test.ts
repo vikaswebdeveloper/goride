@@ -18,7 +18,7 @@ let sedanId: string, luxuryId: string;
 
 const date = (n: number) => addDays(nowIST().date, n);
 const input = (o: Partial<BookingCreateInput> = {}): BookingCreateInput => ({
-  fromId: "delhi", toId: "jaipur", journeyType: "ONE_WAY", pickupDate: date(10), pickupTime: "09:00",
+  fromId: "delhi", toId: "jaipur", journeyType: "ONE_WAY", transportMode: "CAR", pickupDate: date(10), pickupTime: "09:00",
   carId: sedanId, passengerCount: 3, customerName: "Asha Rao", customerPhone: "+919876543210",
   customerEmail: "asha@example.com", acceptTerms: true, ...o,
 });

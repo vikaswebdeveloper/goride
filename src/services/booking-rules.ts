@@ -22,9 +22,11 @@ export function allowedTransitions(from: BookingStatus): BookingStatus[] {
 
 export type RefundQuote = { refundPercent: number; refundAmount: number; label: string; hoursBeforePickup: number };
 
-export function computeRefund(totalAmount: number | string, pickupAt: Date, now: Date = new Date()): RefundQuote {
+type Policy = readonly { minHoursBefore: number; refundPercent: number; label: string }[];
+
+export function computeRefund(totalAmount: number | string, pickupAt: Date, now: Date = new Date(), policy: Policy = businessConfig.cancellationPolicy): RefundQuote {
   const hours = (pickupAt.getTime() - now.getTime()) / 3_600_000;
-  const tier = businessConfig.cancellationPolicy.find((t) => hours >= t.minHoursBefore) ?? businessConfig.cancellationPolicy.at(-1)!;
+  const tier = policy.find((t) => hours >= t.minHoursBefore) ?? policy.at(-1)!;
   const refundP = Math.floor((toPaise(totalAmount) * tier.refundPercent) / 100);
   return { refundPercent: tier.refundPercent, refundAmount: fromPaise(refundP), label: tier.label, hoursBeforePickup: Math.max(0, Math.round(hours * 10) / 10) };
 }

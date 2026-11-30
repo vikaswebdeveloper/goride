@@ -5,13 +5,16 @@ import { CheckoutClient } from "@/components/booking/checkout-client";
 import { buttonVariants } from "@/components/ui/button";
 import { requireUserPage } from "@/lib/auth";
 import { AppError } from "@/lib/errors";
-import { tripFields, validateTripRules } from "@/lib/validations/trip";
+import { selectionFields, tripFields, validateSelection, validateTripRules } from "@/lib/validations/trip";
 import { isMockPayments, paymentsConfigured } from "@/services/payment/provider";
 import { quoteCar } from "@/services/pricing.service";
+import { quoteTransit } from "@/services/transit/transit.service";
 
 export const metadata: Metadata = { title: "Review & pay" };
 
-const schema = z.object({ ...tripFields, carId: z.string().min(1) }).superRefine((v, ctx) => validateTripRules(v, ctx));
+const schema = z
+  .object({ ...tripFields, ...selectionFields })
+  .superRefine((v, ctx) => { validateTripRules(v, ctx); validateSelection(v, ctx); });
 
 export default async function CheckoutPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw = Object.fromEntries(Object.entries(await searchParams).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
@@ -19,11 +22,26 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const parsed = schema.safeParse(raw);
 
   if (!parsed.success) return <Problem message="This booking link is incomplete or has expired. Please search again." />;
-  const { carId, ...trip } = parsed.data;
+  const { carId, serviceId, classCode, ...trip } = parsed.data;
 
-  let q;
+  type Props = React.ComponentProps<typeof CheckoutClient>;
+  let props: Props;
   try {
-    q = await quoteCar(trip, carId);
+    const common = { user: { name: user.name, email: user.email, phone: user.phone }, mockPayments: isMockPayments() };
+    if (trip.transportMode === "CAR") {
+      const q = await quoteCar(trip, carId!);
+      props = {
+        ...common, trip, carId, car: q.car, fromLabel: q.from.label, toLabel: q.to.label,
+        distanceKm: q.route.distanceKm, durationMins: q.route.durationMins, isEstimate: q.route.isEstimate, initialFare: q.fare,
+      };
+    } else {
+      const q = await quoteTransit(trip.transportMode, trip, serviceId!, classCode!);
+      props = {
+        ...common, trip, transit: { serviceId: serviceId!, classCode: classCode!, snapshot: q.snapshot, seatsLeft: q.cls.seatsLeft },
+        fromLabel: q.from.label, toLabel: q.to.label,
+        distanceKm: q.service.distanceKm, durationMins: q.service.durationMins, isEstimate: false, initialFare: q.fare,
+      };
+    }
   } catch (e) {
     if (e instanceof AppError) return <Problem message={e.message} />;
     throw e;
@@ -37,16 +55,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
           Online payments are not configured on this server yet (set the Razorpay test keys). You can review the booking, but payment will not start.
         </p>
       )}
-      <CheckoutClient
-        trip={{ ...trip, returnDate: trip.returnDate }}
-        carId={carId}
-        car={q.car}
-        fromLabel={q.from.label} toLabel={q.to.label}
-        distanceKm={q.route.distanceKm} durationMins={q.route.durationMins} isEstimate={q.route.isEstimate}
-        initialFare={q.fare}
-        user={{ name: user.name, email: user.email, phone: user.phone }}
-        mockPayments={isMockPayments()}
-      />
+      <CheckoutClient {...props} />
     </div>
   );
 }

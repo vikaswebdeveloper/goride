@@ -21,6 +21,6 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
     timeout: 120_000,
-    env: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? "", PAYMENT_PROVIDER: "mock", NEXT_TELEMETRY_DISABLED: "1" },
+    env: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? "", PAYMENT_PROVIDER: "mock", NEXT_DIST_DIR: ".next-e2e", NEXT_TELEMETRY_DISABLED: "1" },
   },
 });

@@ -1,8 +1,9 @@
-import { ArrowRight, CheckCircle2, Clock3 } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock3, Plane, TrainFront } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FareBreakdownView } from "@/components/booking/fare-breakdown";
+import { TransitPhoto } from "@/components/booking/transit-photo";
 import { CarSpecs } from "@/components/cars/car-specs";
 import { BookingActions } from "@/components/dashboard/booking-actions";
 import { BookingStatusBadge, PaymentStatusBadge } from "@/components/dashboard/status-badge";
@@ -12,6 +13,7 @@ import { AppError } from "@/lib/errors";
 import { cancellationQuote, getOwnedBooking } from "@/services/booking.service";
 import { isMockPayments } from "@/services/payment/provider";
 import type { FareBreakdown } from "@/services/pricing.engine";
+import { transitOf } from "@/services/transit/summary";
 import { formatDateDisplay, formatDuration, formatTimeDisplay, fromDateOnly, minutesUntil } from "@/utils/dates";
 import { formatINR } from "@/utils/money";
 
@@ -31,6 +33,8 @@ export default async function BookingDetailPage({ params, searchParams }: { para
   }
 
   const fare = b.fareSnapshot as unknown as FareBreakdown;
+  const transit = transitOf(b);
+  const isCar = b.transportMode === "CAR";
   const paid = b.paymentStatus === "PAID";
   const payment = b.payments.find((p) => p.paymentStatus === "PAID" || p.paymentStatus === "REFUNDED" || p.paymentStatus === "REFUND_PENDING") ?? b.payments[0];
   const showSuccess = confirmed === "1" && b.bookingStatus === "CONFIRMED";
@@ -56,11 +60,11 @@ export default async function BookingDetailPage({ params, searchParams }: { para
       {b.bookingStatus === "PENDING_PAYMENT" && (
         <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <Clock3 className="mt-0.5 size-5 shrink-0" />
-          <p>{b.paymentStatus === "FAILED" ? "Your last payment attempt failed. " : "Payment is pending. "}Complete payment to confirm — your slot is held for about <b>{holdLeftMins} min</b>.</p>
+          <p>{b.paymentStatus === "FAILED" ? "Your last payment attempt failed. " : "Payment is pending. "}Complete payment to confirm — your booking is held for about <b>{holdLeftMins} min</b>.</p>
         </div>
       )}
       {b.bookingStatus === "EXPIRED" && b.paymentStatus === "REFUNDED" && (
-        <p className="mt-4 rounded-2xl border bg-card p-4 text-sm">The vehicle became unavailable before your payment could be confirmed, so it has been refunded in full.</p>
+        <p className="mt-4 rounded-2xl border bg-card p-4 text-sm">The booking became unavailable before your payment could be confirmed, so it has been refunded in full.</p>
       )}
 
       <div className="mt-4 rounded-2xl border bg-card p-5 shadow-soft sm:p-6">
@@ -77,25 +81,40 @@ export default async function BookingDetailPage({ params, searchParams }: { para
         <dl className="mt-6 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
           <Row label="Customer" value={`${b.customerName} · ${b.customerPhone}`} />
           <Row label="Email" value={b.customerEmail} />
-          <Row label="Pickup" value={pickup} />
+          <Row label={isCar ? "Pickup" : "Departure"} value={pickup} />
           {b.returnDate && <Row label="Return date" value={formatDateDisplay(fromDateOnly(b.returnDate))} />}
-          <Row label="Pickup location" value={b.pickupLocation} />
-          <Row label="Drop location" value={b.dropLocation} />
+          <Row label={isCar ? "Pickup location" : "From"} value={b.pickupLocation} />
+          <Row label={isCar ? "Drop location" : "To"} value={b.dropLocation} />
           <Row label="Journey" value={`${b.journeyType === "ROUND_TRIP" ? "Round trip" : "One way"} · ~${Number(b.estimatedDistance)} km · ~${formatDuration(b.estimatedDuration)}`} />
           <Row label="Passengers" value={String(b.passengerCount)} />
           {b.notes && <Row label="Instructions" value={b.notes} />}
         </dl>
 
         <div className="mt-6 border-t pt-5">
-          <p className="font-semibold">{b.car.brand} {b.car.model} <span className="text-sm font-normal text-muted-foreground">or similar · {categoryLabels[b.car.category]}</span></p>
-          <CarSpecs car={b.car} className="mt-2" />
+          {b.car ? (
+            <>
+              <p className="font-semibold">{b.car.brand} {b.car.model} <span className="text-sm font-normal text-muted-foreground">or similar · {categoryLabels[b.car.category]}</span></p>
+              <CarSpecs car={b.car} className="mt-2" />
+            </>
+          ) : transit && (
+            <>
+              <TransitPhoto mode={transit.mode} name={transit.mode === "FLIGHT" ? transit.carrier : transit.name} className="mb-3 w-full max-w-xs" />
+              <p className="flex items-center gap-2 font-semibold">
+                {transit.mode === "FLIGHT" ? <Plane className="size-4 text-primary" /> : <TrainFront className="size-4 text-primary" />}
+                {transit.name} <span className="font-mono text-sm font-normal text-muted-foreground">{transit.number}</span>
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {transit.classLabel} · departs {formatTimeDisplay(transit.departTime)} → arrives {formatTimeDisplay(transit.arriveTime)}{transit.arriveDayOffset ? ` (+${transit.arriveDayOffset} day)` : ""} · {formatDuration(transit.durationMins)}
+              </p>
+            </>
+          )}
         </div>
       </div>
 
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <section className="rounded-2xl border bg-card p-5 shadow-soft">
           <h2 className="mb-4 font-semibold">Fare breakdown</h2>
-          <FareBreakdownView fare={fare} isEstimate={false} totalLabel={paid ? "Total paid" : "Total payable"} />
+          <FareBreakdownView fare={fare} isEstimate={false} totalLabel={paid ? "Total paid" : "Total payable"} showTollsNote={isCar} />
         </section>
         <section className="rounded-2xl border bg-card p-5 shadow-soft">
           <h2 className="mb-4 font-semibold">Payment</h2>

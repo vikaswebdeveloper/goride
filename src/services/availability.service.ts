@@ -23,6 +23,7 @@ export async function remainingByCategory(
     db.fleetInventory.findMany(),
     db.booking.findMany({
       where: {
+        carId: { not: null },
         id: opts.excludeBookingId ? { not: opts.excludeBookingId } : undefined,
         OR: [{ bookingStatus: "CONFIRMED" }, { bookingStatus: "PENDING_PAYMENT", holdExpiresAt: { gt: now } }],
         pickupDate: { lte: toDateOnly(end) },
@@ -39,7 +40,7 @@ export async function remainingByCategory(
     for (let i = 0; i < dayCount; i++) {
       const day = addDays(startDate, i);
       const used = bookings.filter((b) => {
-        if (b.car.category !== inv.category) return false;
+        if (b.car?.category !== inv.category) return false;
         const s = fromDateOnly(b.pickupDate);
         const e = b.returnDate ? fromDateOnly(b.returnDate) : s;
         return s <= day && day <= e;

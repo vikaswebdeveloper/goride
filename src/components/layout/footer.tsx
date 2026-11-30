@@ -4,7 +4,7 @@ import { siteConfig } from "@/config/site";
 import { Logo } from "./logo";
 
 const cols = [
-  { title: "Company", links: [["About Us", "/about"], ["Contact", "/contact"], ["Popular routes", "/routes"]] },
+  { title: "Company", links: [["About Us", "/about"], ["Contact", "/contact"], ["Popular routes", "/routes"], ["Things to do", "/explore"], ["Photo credits", "/credits"]] },
   { title: "Legal", links: [["Terms & Conditions", "/terms"], ["Privacy Policy", "/privacy"], ["Cancellation Policy", "/cancellation-policy"]] },
 ];
 

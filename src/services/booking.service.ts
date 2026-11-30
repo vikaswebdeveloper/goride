@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { Prisma } from "@prisma/client";
+import type { Prisma, TransportMode } from "@prisma/client";
 import { businessConfig } from "@/config/site";
 import type { SessionUser } from "@/lib/auth";
 import { AppError } from "@/lib/errors";
@@ -13,6 +13,7 @@ import { canTransition, computeRefund } from "./booking-rules";
 import { resolveRoute } from "./location.service";
 import { getPaymentProvider } from "./payment/provider";
 import { fareFor, getRule, loadCoupon } from "./pricing.service";
+import { quoteTransit } from "./transit/transit.service";
 
 const REF_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O/1/I/L
 
@@ -28,8 +29,9 @@ export function generateBookingReference(now = new Date()): string {
  * The fare is recomputed here from server-side data; nothing price-related is read from the client.
  */
 export async function createBooking(user: SessionUser, input: BookingCreateInput) {
+  if (input.transportMode !== "CAR") return createTransitBooking(user, input, input.transportMode);
   const resolved = await resolveRoute(input.fromId, input.toId);
-  const car = await prisma.car.findUnique({ where: { id: input.carId } });
+  const car = await prisma.car.findUnique({ where: { id: input.carId! } });
   if (!car || !car.isActive) throw new AppError("NOT_FOUND", "This vehicle is no longer available.");
   if (input.passengerCount > car.seatingCapacity) {
     throw new AppError("VALIDATION_ERROR", `${car.brand} ${car.model} seats up to ${car.seatingCapacity} passengers.`, { passengerCount: [`Maximum ${car.seatingCapacity} passengers`] });
@@ -81,6 +83,41 @@ export async function createBooking(user: SessionUser, input: BookingCreateInput
   });
 }
 
+/** Train / flight: seats come from the transit provider, so there is no fleet inventory to hold. Same payment + expiry flow as cars. */
+async function createTransitBooking(user: SessionUser, input: BookingCreateInput, mode: "TRAIN" | "FLIGHT") {
+  const q = await quoteTransit(mode, input, input.serviceId!, input.classCode!, input.passengerCount, input.couponCode);
+  const { fare, snapshot, service, from, to } = q;
+  const now = new Date();
+  return prisma.booking.create({
+    data: {
+      bookingReference: generateBookingReference(now),
+      userId: user.id,
+      transportMode: mode,
+      transitDetails: snapshot as unknown as Prisma.InputJsonValue,
+      pickupLocation: from.label, dropLocation: to.label,
+      pickupLatitude: from.lat, pickupLongitude: from.lng, dropLatitude: to.lat, dropLongitude: to.lng,
+      journeyType: input.journeyType,
+      pickupDate: toDateOnly(input.pickupDate),
+      returnDate: input.returnDate ? toDateOnly(input.returnDate) : null,
+      pickupTime: service.departTime,
+      estimatedDistance: service.distanceKm,
+      estimatedDuration: service.durationMins,
+      passengerCount: input.passengerCount,
+      customerName: input.customerName, customerPhone: input.customerPhone, customerEmail: input.customerEmail,
+      notes: input.notes,
+      baseFare: fare.fareAmount,
+      additionalCharges: fare.convenienceFee,
+      taxes: fare.taxes,
+      discount: fare.discount,
+      totalAmount: fare.totalAmount,
+      fareSnapshot: fare as unknown as Prisma.InputJsonValue,
+      couponCode: fare.couponCode,
+      holdExpiresAt: new Date(now.getTime() + businessConfig.holdMinutes * 60_000),
+    },
+    include: { car: true },
+  });
+}
+
 /** Marks stale unpaid holds as EXPIRED (inventory is already ignored for them in availability queries). */
 export async function expireStaleHolds(): Promise<number> {
   const r = await prisma.booking.updateMany({
@@ -119,8 +156,9 @@ export async function listUserBookings(userId: string, opts: { scope: BookingSco
   return { items, total, totalPages: Math.max(1, Math.ceil(total / opts.pageSize)) };
 }
 
-export function cancellationQuote(b: { totalAmount: Prisma.Decimal; pickupDate: Date; pickupTime: string }, now = new Date()) {
-  return computeRefund(b.totalAmount.toString(), pickupInstant(fromDateOnly(b.pickupDate), b.pickupTime), now);
+export function cancellationQuote(b: { totalAmount: Prisma.Decimal; pickupDate: Date; pickupTime: string; transportMode: TransportMode }, now = new Date()) {
+  const policy = b.transportMode === "CAR" ? businessConfig.cancellationPolicy : businessConfig.transitCancellationPolicy;
+  return computeRefund(b.totalAmount.toString(), pickupInstant(fromDateOnly(b.pickupDate), b.pickupTime), now, policy);
 }
 
 export async function cancelBooking(user: SessionUser, id: string) {

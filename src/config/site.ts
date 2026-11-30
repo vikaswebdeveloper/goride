@@ -24,6 +24,13 @@ export const businessConfig = {
     { minHoursBefore: 6, refundPercent: 50, label: "6 to 24 hours before pickup" },
     { minHoursBefore: 0, refundPercent: 0, label: "Less than 6 hours before pickup" },
   ],
+  maxTransitPassengers: 6, // per train / flight booking
+  transitConvenienceFee: { TRAIN: 49, FLIGHT: 149 }, // INR per booking
+  transitCancellationPolicy: [
+    { minHoursBefore: 48, refundPercent: 85, label: "More than 48 hours before departure" },
+    { minHoursBefore: 12, refundPercent: 50, label: "12 to 48 hours before departure" },
+    { minHoursBefore: 0, refundPercent: 0, label: "Less than 12 hours before departure" },
+  ],
   tollsNote: "Toll, parking and state-border charges (if any) beyond those listed are payable directly to the driver.",
 } as const;
 
@@ -34,3 +41,11 @@ export const categoryLabels = {
   PREMIUM_SUV: "Premium SUV",
   LUXURY: "Luxury",
 } as const;
+
+export const transportModes = {
+  CAR: { label: "Car", plural: "Cabs", path: "/cars" },
+  TRAIN: { label: "Train", plural: "Trains", path: "/transit?mode=TRAIN" },
+  FLIGHT: { label: "Flight", plural: "Flights", path: "/transit?mode=FLIGHT" },
+} as const;
+
+export type TransportModeKey = keyof typeof transportModes;

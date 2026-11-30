@@ -1,5 +1,6 @@
 "use client";
 
+import { vehicleSummary } from "@/services/transit/summary";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Search } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -18,7 +19,7 @@ type Row = {
   pickupLocation: string; dropLocation: string; pickupDate: string; returnDate: string | null; pickupTime: string; passengerCount: number;
   totalAmount: string; bookingStatus: "PENDING_PAYMENT" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "EXPIRED";
   paymentStatus: "PENDING" | "PAID" | "FAILED" | "REFUND_PENDING" | "REFUNDED"; createdAt: string; notes: string | null;
-  car: { brand: string; model: string }; user: { name: string; email: string; phone: string | null };
+  transportMode: "CAR" | "TRAIN" | "FLIGHT"; transitDetails: unknown; car: { brand: string; model: string } | null; user: { name: string; email: string; phone: string | null };
   payments: { id: string; razorpayOrderId: string; razorpayPaymentId: string | null; paymentStatus: string; paymentMethod: string | null; amount: string; failureReason: string | null }[];
 };
 
@@ -96,7 +97,7 @@ export function AdminBookings() {
               <tr key={b.id} className="border-t hover:bg-muted/40">
                 <td className="p-3"><span className="font-mono text-xs">{b.bookingReference}</span><br /><span className="text-xs text-muted-foreground">{new Date(b.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}</span></td>
                 <td className="p-3">{b.customerName}<br /><span className="text-xs text-muted-foreground">{b.customerPhone}</span></td>
-                <td className="p-3">{b.pickupLocation.split(",")[0]} → {b.dropLocation.split(",")[0]}<br /><span className="text-xs text-muted-foreground">{b.car.brand} {b.car.model}</span></td>
+                <td className="p-3">{b.pickupLocation.split(",")[0]} → {b.dropLocation.split(",")[0]}<br /><span className="text-xs text-muted-foreground">{vehicleSummary(b)}</span></td>
                 <td className="p-3 whitespace-nowrap">{formatDateDisplay(fromDateOnly(new Date(b.pickupDate)))}<br /><span className="text-xs text-muted-foreground">{formatTimeDisplay(b.pickupTime)}</span></td>
                 <td className="p-3 font-medium tabular-nums">{formatINR(b.totalAmount)}</td>
                 <td className="space-y-1 p-3"><BookingStatusBadge status={b.bookingStatus} /><br /><PaymentStatusBadge status={b.paymentStatus} /></td>
@@ -129,7 +130,7 @@ export function AdminBookings() {
                 <Info l="Phone / email" v={`${selected.customerPhone} · ${selected.customerEmail}`} />
                 <Info l="Account" v={`${selected.user.name} · ${selected.user.email}`} />
                 <Info l="Pickup" v={`${formatDateDisplay(fromDateOnly(new Date(selected.pickupDate)))}, ${formatTimeDisplay(selected.pickupTime)}`} />
-                <Info l="Car" v={`${selected.car.brand} ${selected.car.model}`} />
+                <Info l={selected.transportMode === "CAR" ? "Car" : selected.transportMode === "TRAIN" ? "Train" : "Flight"} v={vehicleSummary(selected)} />
                 <Info l="Amount" v={formatINR(selected.totalAmount, { decimals: true })} />
                 {selected.notes && <Info l="Notes" v={selected.notes} />}
               </dl>
